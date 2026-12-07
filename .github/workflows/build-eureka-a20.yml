@@ -1,4 +1,4 @@
-name: Build Eureka kernel (a20)
+name: Build Eureka kernel (a20) - clang 11
 
 on:
   workflow_dispatch:
@@ -12,10 +12,10 @@ on:
         required: true
         default: "a20"
       no_ksu:
-        description: "Build WITHOUT KernelSU (tick only if asked)"
+        description: "Build WITHOUT KernelSU"
         type: boolean
         required: false
-        default: false
+        default: true
 
 jobs:
   build:
@@ -34,16 +34,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang-18 lld-18 llvm-18 \
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             build-essential bc flex bison libssl-dev libelf-dev \
             libncurses-dev python3 python3-venv python3-pip \
             zip unzip cpio lz4 xz-utils device-tree-compiler git
+          sudo apt-get install -y --no-install-recommends libncurses5 libtinfo5 || \
+            sudo ln -sf /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5 || true
 
-      - name: Point build_kernel.py at the toolchain folder
+      - name: Get the AOSP clang 11 toolchain
         run: |
-          mkdir -p toolchain
-          ln -s /usr/lib/llvm-18/bin toolchain/bin
+          git clone --depth 1 https://github.com/AOSP-10/prebuilts_clang_host_linux-x86_clang-r383902 toolchain
           toolchain/bin/clang --version
           toolchain/bin/ld.lld --version
 
@@ -63,7 +63,7 @@ jobs:
       - name: Show the kernel version that was built
         continue-on-error: true
         run: |
-          grep -h 'KERNEL_VERSION\|OUT_ZIPNAME' build-summary.log || true
+          grep -h 'KERNEL_VERSION\|USING_TOOLCHAIN\|OUT_ZIPNAME' build-summary.log || true
           cat out/include/generated/utsrelease.h || true
           ls -la Eureka_*.zip || true
 
